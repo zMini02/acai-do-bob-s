@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="min-h-screen">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>Produtosr</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #ffffff !important;
+      color: #0000ff !important; /* blue text */
+    }
+    h2, h3, label {
+      color: #0000ff !important; /* blue text */
+    }
+    button, #cancelSellBtn, #finalizeSellBtn {
+      background-color: #0000ff !important; /* blue background */
+      color: #ffffff !important; /* white text */
+    }
+    button:hover, #cancelSellBtn:hover, #finalizeSellBtn:hover {
+      background-color: #ffffff !important; /* white background */
+      color: #0000ff !important; /* blue text */
+    }
+    input, select, textarea {
+      border-color: #0000ff !important; /* blue border */
+      color: #0000ff !important; /* blue text */
+      background-color: #ffffff !important; /* white background */
+    }
+    .text-blue-500 {
+      color: #0000ff !important; /* blue text */
+    }
+    .bg-blue-600 {
+      background-color: #0000ff !important; /* blue background */
+    }
+    .hover\:bg-blue-700:hover {
+      background-color: #0000cc !important; /* darker blue background */
+      color: #ffffff !important; /* white text */
+    }
+    #stockCards > div {
+      background-color: #0000ff !important; /* blue background for cards */
+      color: #ffffff !important; /* white text for cards */
+    }
+    /* Ensure form labels are blue */
+    form label {
+      color: #0000ff !important;
+    }
+    #productForm label {
+      color: #0000ff !important;
+    }
+    /* Ensure product names are always white */
+    .product-name-white {
+      color: #ffffff !important;
+    }
+  </style>
+  <link rel="shortcut icon" href="favicongrow.png" type="image/x-icon">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-storage-compat.js"></script>
+</head>
+<body class="bg-white min-h-screen flex flex-col">
+  <div class="flex flex-1">
+    <div id="mainContent" class="flex-1 p-4 overflow-auto" style="padding-bottom: 100px;">
+      <div class="flex justify-between items-center mb-4">
+        <div class="flex-1 flex justify-center">
+          <img alt="Logo" class="h-10" src="logoprincipal.png" />
+        </div>
+      <div class="flex items-center space-x-4">
+          <i class="fas fa-user-circle text-blue-500 text-2xl"></i>
+        </div>
+      </div>
+      <div class="mb-4 flex space-x-4 items-center">
+        <input type="text" id="searchInput" placeholder="Pesquisar produtos..." class="flex-1 border border-gray-300 rounded px-3 py-2" />
+      <button id="addProductBtn" class="bg-blue-600 text-white py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">Adicionar Produto</button>
+      </div>
+      <section class="mb-8">
+        <h2 class="text-blue-500 text-2xl font-bold mb-4">Produtos Cadastrados</h2>
+        <div id="productsList" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+    </div>
+  </div>
+  <!-- Modal -->
+  <div id="sellModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md max-h-[80vh] overflow-auto relative">
+      <h2 class="text-green-600 text-xl font-bold mb-4">Registrar Venda de Acessório</h2>
+      <form id="sellForm" class="space-y-4">
+        <div>
+          <label for="sellQuantity" class="block font-semibold mb-1">Quantidade Retirada:</label>
+          <select id="sellQuantity" required class="w-full border border-gray-300 rounded-md p-2"></select>
+        </div>
+        <div>
+          <label for="sellClient" class="block font-semibold mb-1">Cliente:</label>
+          <input type="text" id="sellClient" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="paymentMethod" class="block font-semibold mb-1">Forma de Pagamento:</label>
+          <select id="paymentMethod" required class="w-full border border-gray-300 rounded-md p-2">
+            <option value="" disabled selected>Selecione a forma de pagamento</option>
+            <option value="Pix">Pix</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão">Cartão</option>
+            <option value="Devendo">Devendo</option>
+          </select>
+        </div>
+        <div>
+          <label for="sellUnitPrice" class="block font-semibold mb-1">Valor Unitário (R$):</label>
+          <input type="number" id="sellUnitPrice" min="0" step="0.01" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="sellDetails" class="block font-semibold mb-1">Detalhes do Acessório:</label>
+          <textarea id="sellDetails" rows="3" readonly class="w-full border border-gray-300 rounded-md p-2 bg-gray-100"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button type="button" id="cancelSellBtn" class="bg-gray-300 text-gray-700 py-3 px-6 rounded-lg shadow-md hover:bg-gray-400 transition duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50">Cancelar</button>
+          <button type="submit" class="bg-green-600 text-white py-3 px-6 rounded-lg shadow-md hover:bg-green-700 transition duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-50">Finalizar Venda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- Product Registration Modal -->
+  <div id="productModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md max-h-[80vh] overflow-auto relative">
+      <h2 id="productModalTitle" class="text-blue-600 text-xl font-bold mb-4">Cadastrar Produto</h2>
+      <form id="productForm" class="space-y-4">
+        <div>
+          <label for="productName" class="block font-semibold mb-1">Nome:</label>
+          <input type="text" id="productName" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="productDesc" class="block font-semibold mb-1">Descrição:</label>
+          <input type="text" id="productDesc" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="productPrice" class="block font-semibold mb-1">Valor (R$):</label>
+          <input type="number" id="productPrice" step="0.01" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="productType" class="block font-semibold mb-1">Tipo:</label>
+          <select id="productType" class="w-full border border-gray-300 rounded-md p-2">
+            <option value="" disabled selected>Selecione o tipo</option>
+            <option value="Açai">Açai</option>
+            <option value="Milkshake">Milkshake</option>
+            <option value="Sorvete">Sorvete</option>
+            <option value="Complementos">Complementos</option>
+            <option value="Cremes">Cremes</option>
+            <option value="Caldas">Caldas</option>
+            <option value="Frutas">Frutas</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+        <div>
+          <label for="productImage" class="block font-semibold mb-1">Imagem:</label>
+          <input type="file" id="productImage" accept="image/*" class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button type="button" id="cancelProductBtn" class="bg-gray-300 text-gray-700 py-3 px-6 rounded-lg shadow-md hover:bg-gray-400 transition duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-opacity-50">Cancelar</button>
+          <button id="submitProductBtn" type="submit" class="bg-blue-600 text-white py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50">Cadastrar Produto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBFI0ZP912_gq0MVcUMGWTg3kxA6fM7f5A",
+      authDomain: "pedemesa2-8aa4b.firebaseapp.com",
+      databaseURL: "https://pedemesa2-8aa4b-default-rtdb.firebaseio.com",
+      projectId: "pedemesa2-8aa4b",
+      storageBucket: "pedemesa2-8aa4b.firebasestorage.app",
+      messagingSenderId: "242483912567",
+      appId: "1:242483912567:web:8a9f216dcd3f0819b38b72"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    const storage = firebase.storage();
+
+  let currentEditingProductId = null;
+
+  // Product registration logic
+  document.addEventListener('DOMContentLoaded', function() {
+    // Cancel button for product modal
+    document.getElementById('cancelProductBtn').addEventListener('click', function() {
+      document.getElementById('productModal').classList.add('hidden');
+      resetProductForm();
+    });
+
+    // Show modal on button click
+    document.getElementById('addProductBtn').addEventListener('click', function() {
+      resetProductForm();
+      document.getElementById('productModal').classList.remove('hidden');
+    });
+
+    // Product form submission
+    document.getElementById('productForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const nome = document.getElementById('productName').value.trim();
+      const descricao = document.getElementById('productDesc').value.trim();
+      const valor = document.getElementById('productPrice').value.trim();
+      const tipo = document.getElementById('productType').value.trim();
+      const fileInput = document.getElementById('productImage');
+      const file = fileInput.files[0];
+
+      if (!nome || !descricao || !valor) {
+        alert('Por favor, preencha todos os campos obrigatórios.');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitProductBtn');
+      const originalText = submitBtn.textContent;
+      submitBtn.textContent = 'Enviando...';
+      submitBtn.disabled = true;
+
+      if (file) {
+        // Upload image to Firebase Storage
+        const storageRef = storage.ref();
+        const imageRef = storageRef.child('produtos/' + Date.now() + '_' + file.name);
+        
+        imageRef.put(file).then((snapshot) => {
+          return snapshot.ref.getDownloadURL();
+        }).then((downloadURL) => {
+          saveProduct(nome, descricao, valor, tipo, downloadURL);
+        }).catch((error) => {
+          alert('Erro ao fazer upload da imagem: ' + error.message);
+          submitBtn.textContent = originalText;
+          submitBtn.disabled = false;
+        });
+      } else {
+        // No image provided
+        saveProduct(nome, descricao, valor, tipo, '');
+      }
+    });
+
+    function saveProduct(nome, descricao, valor, tipo, imageUrl) {
+      const productData = {
+        nome: nome,
+        descricao: descricao,
+        valor: valor,
+        tipo: tipo,
+        imagem: imageUrl
+      };
+
+      const submitBtn = document.getElementById('submitProductBtn');
+      const originalText = submitBtn.textContent;
+
+      let promise;
+      if (currentEditingProductId) {
+        // Update existing product
+        promise = database.ref('produtos/' + currentEditingProductId).update(productData);
+      } else {
+        // Create new product
+        promise = database.ref('produtos').push(productData);
+      }
+
+      promise.then(() => {
+        alert(currentEditingProductId ? 'Produto atualizado com sucesso!' : 'Produto cadastrado com sucesso!');
+        document.getElementById('productModal').classList.add('hidden');
+        resetProductForm();
+        loadProducts();
+      }).catch((error) => {
+        alert('Erro ao salvar produto: ' + error.message);
+      }).finally(() => {
+        submitBtn.textContent = originalText;
+        submitBtn.disabled = false;
+      });
+    }
+
+    // Load products initially
+    loadProducts();
+  });
+
+  // Reset form function
+  function resetProductForm() {
+    document.getElementById('productForm').reset();
+    currentEditingProductId = null;
+    document.getElementById('productModalTitle').textContent = 'Cadastrar Produto';
+    document.getElementById('submitProductBtn').textContent = 'Cadastrar Produto';
+  }
+
+  // Edit product function
+  function editProduct(product) {
+    currentEditingProductId = product.id;
+    
+    // Populate form with product data
+    document.getElementById('productName').value = product.nome || '';
+    document.getElementById('productDesc').value = product.descricao || '';
+    document.getElementById('productPrice').value = product.valor || '';
+    document.getElementById('productType').value = product.tipo || '';
+    
+    // Update modal title and button text
+    document.getElementById('productModalTitle').textContent = 'Editar Produto';
+    document.getElementById('submitProductBtn').textContent = 'Atualizar Produto';
+    
+    // Show modal
+    document.getElementById('productModal').classList.remove('hidden');
+  }
+
+  // Load products from Firebase and display
+  function loadProducts() {
+    const productsRef = database.ref('produtos');
+
+    productsRef.on('value', (snapshot) => {
+      const products = snapshot.val();
+      const productsList = document.getElementById('productsList');
+      productsList.innerHTML = '';
+
+      if (!products) {
+        productsList.innerHTML = '<p class="text-center text-blue-500 col-span-full">Nenhum produto cadastrado.</p>';
+        return;
+      }
+
+      // Convert object to array
+      const productsArray = Object.entries(products).map(([id, data]) => ({
+        id,
+        ...data
+      }));
+
+      // Add each product as a card
+      productsArray.forEach(product => {
+        const productCard = document.createElement('div');
+        productCard.className = 'bg-blue-600 rounded-lg shadow p-4 flex text-white';
+        productCard.setAttribute('data-id', product.id);
+
+        // Image on the left
+        const imageContainer = document.createElement('div');
+        imageContainer.className = 'w-24 h-24 mr-4 flex-shrink-0';
+        
+        const imageElement = document.createElement('img');
+        const imageUrl = product.imagem || '';
+        imageElement.src = imageUrl;
+        imageElement.alt = product.nome || 'Imagem do produto';
+        imageElement.className = 'w-full h-full object-cover rounded';
+        
+        // Add fallback image if no image provided
+        if (!imageUrl) {
+          imageElement.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgdmlld0JveD0iMCAwIDEyOCAxMjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik02NCA0MEM3NC40OTMzIDQwIDgzIDQ4LjUwNjcgODMgNTlDODMgNjkuNDkzMyA3NC40OTMzIDc4IDY0IDc4QzUzLjUwNjcgNzggNDUgNjkuNDkzMyA0NSA1OUM0NSA0OC41MDY3IDUzLjUwNjcgNDAgNjQgNDBaIiBmaWxsPSIjOUE5QjlBIi8+CjxwYXRoIGQ9Ik02NCA4NUM3MS43MzIgODUgNzggOTEuMjY4IDc4IDk5SDUwQzUwIDkxLjI2OCA1Ni4yNjggODUgNjQgODVaIiBmaWxsPSIjOUE5QjlBIi8+Cjwvc3ZnPgo=';
+          imageElement.alt = 'Imagem não disponível';
+        }
+        
+        // Handle image loading errors
+        imageElement.onerror = function() {
+          this.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgdmlld0JveD0iMCAwIDEyOCAxMjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik02NCA0MEM3NC40OTMzIDQwIDgzIDQ4LjUwNjcgODMgNTlDODMgNjkuNDkzMyA3NC40OTMzIDc4IDY0IDc4QzUzLjUwNjcgNzggNDUgNjkuNDkzMyA0NSA1OUM0NSA0OC41MDY3IDUzLjUwNjcgNDAgNjQgNDBaIiBmaWxsPSIjOUE5QjlBIi8+CjxwYXRoIGQ9Ik02NCA4NUM3MS43MzIgODUgNzggOTEuMjY4IDc4IDk5SDUwQzUwIDkxLjI2OCA1Ni4yNjggODUgNjQgODVaIiBmaWxsPSIjOUE5QjlBIi8+Cjwvc3ZnPgo=';
+          this.alt = 'Imagem não carregada';
+        };
+        
+        imageContainer.appendChild(imageElement);
+
+        // Product info on the right
+        const infoContainer = document.createElement('div');
+        infoContainer.className = 'flex-1';
+
+        const productName = document.createElement('h3');
+        productName.className = 'text-lg font-semibold mb-1 product-name-white';
+        productName.textContent = product.nome || 'Nome não informado';
+        infoContainer.appendChild(productName);
+
+        const productDesc = document.createElement('p');
+        productDesc.className = 'text-sm mb-1';
+        productDesc.textContent = `Descrição: ${product.descricao || ''}`;
+        infoContainer.appendChild(productDesc);
+
+        const productPrice = document.createElement('p');
+        productPrice.className = 'text-sm mb-1';
+        productPrice.textContent = `Valor: R$ ${product.valor || '0.00'}`;
+        infoContainer.appendChild(productPrice);
+
+        const productType = document.createElement('p');
+        productType.className = 'text-sm mb-2';
+        productType.textContent = `Tipo: ${product.tipo || ''}`;
+        infoContainer.appendChild(productType);
+
+        // Button container for horizontal layout
+        const buttonContainer = document.createElement('div');
+        buttonContainer.className = 'flex space-x-2 mt-2';
+
+        // Edit button
+        const editButton = document.createElement('button');
+        editButton.className = 'bg-yellow-500 py-2 px-3 rounded-lg shadow hover:bg-yellow-600 transition duration-300 ease-in-out text-xs';
+        editButton.textContent = 'Editar';
+        editButton.onclick = () => {
+          editProduct(product);
+        };
+        buttonContainer.appendChild(editButton);
+
+        // Sold out button
+        const soldOutButton = document.createElement('button');
+        const isSoldOut = product.esgotado || false;
+        soldOutButton.className = `py-2 px-3 rounded-lg shadow transition duration-300 ease-in-out text-xs ${isSoldOut ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-500 hover:bg-gray-600'}`;
+        soldOutButton.textContent = isSoldOut ? 'Disponível' : 'Esgotado';
+        soldOutButton.onclick = () => {
+          const newStatus = !isSoldOut;
+          database.ref('produtos/' + product.id).update({ esgotado: newStatus })
+            .then(() => {
+              alert(`Produto ${newStatus ? 'marcado como esgotado' : 'marcado como disponível'}!`);
+            })
+            .catch((error) => {
+              alert('Erro ao atualizar status: ' + error.message);
+            });
+        };
+        buttonContainer.appendChild(soldOutButton);
+
+        // Delete button
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'bg-red-600 py-2 px-3 rounded-lg shadow hover:bg-red-700 transition duration-300 ease-in-out text-xs';
+        deleteButton.textContent = 'Excluir';
+        deleteButton.onclick = () => {
+          if (confirm(`Tem certeza que deseja excluir o produto "${product.nome}"?`)) {
+            database.ref('produtos/' + product.id).remove()
+              .then(() => {
+                alert('Produto excluído com sucesso!');
+              })
+              .catch((error) => {
+                alert('Erro ao excluir produto: ' + error.message);
+              });
+          }
+        };
+        buttonContainer.appendChild(deleteButton);
+
+        infoContainer.appendChild(buttonContainer);
+
+        productCard.appendChild(imageContainer);
+        productCard.appendChild(infoContainer);
+
+        productsList.appendChild(productCard);
+      });
+    });
+  }
+  </script>
+  <!-- Bottom buttons with icons and cards like areadogarcom.html -->
+  <style>
+    .bottom-main-container {
+      background-color: #ffffff; /* Branco principal */
+      padding: 20px 40px;
+      border-radius: 8px 8px 0 0;
+      box-shadow: 0 -2px 15px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 100%;
+      text-align: center;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      z-index: 100;
+    }
+    .bottom-blocks-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+    }
+    .bottom-block {
+      width: 45px;
+      max-width: 45px;
+      margin: 0;
+      padding: 0;
+      background-color: #0000ff; /* Amarelo */
+      border-radius: 8px;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff; /* Texto branco */
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    .bottom-block i {
+      font-size: 1.4rem;
+      margin-bottom: 0;
+      color: #ffffff; /* Ícones brancos */
+    }
+    .bottom-block:hover {
+      background-color: #b36200; /* Tom mais claro de amarelo */
+    }
+    @media (max-width: 768px) {
+      .bottom-block {
+        width: 45px;
+        max-width: 45px;
+        padding: 0;
+        font-size: 0.9rem;
+      }
+    }
+    @media (max-width: 480px) {
+      .bottom-block {
+        width: 45px;
+        max-width: 45px;
+        padding: 0;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+  <footer class="bottom-main-container" style="display: flex; justify-content: center; gap: 15px; padding: 8px 0;">
+    <a href="areadogarcom.html" class="bottom-block" title="Área do Garçom" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-tie" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="comandas.html" class="bottom-block" title="Comandas" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-receipt" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="usuario.html" class="bottom-block" title="Usuarios" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-plus" style="font-size: 1.4rem;"></i>
+    </a>
+
+    <a href="produtos.html" class="bottom-block" title="Adicionar Produtos" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-plus-circle" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="paginapricipal.html" class="bottom-block" title="Tela Inicial" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-home" style="font-size: 1.4rem;"></i>
+    </a>
+  </footer>
+  <style>
+@media print {
+  body * { visibility: hidden; }
+  #print-comanda, #print-comanda * { visibility: visible; }
+  #print-comanda {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 48mm;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+  }
+}
+#print-comanda {
+  display: none;
+  width: 48mm;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  background: #fff;
+  color: #000;
+  padding: 8px;
+}
+</style>
+
+<div id="print-comanda"></div>
+
+<script>

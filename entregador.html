@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="min-h-screen">
+
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>Área do Entregador</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #ffffff !important;
+      color: #0000ff !important; /* blue text */
+    }
+    h2, h3 {
+      color: #ffffff !important; /* white text */
+    }
+    button, #cartButton, #cancelSellBtn, #finalizeCartBtn, #finalizeSellBtn {
+      background-color: #0000ff !important; /* blue background */
+      color: #ffffff !important; /* white text */
+    }
+    button:hover, #cartButton:hover, #cancelSellBtn:hover, #finalizeCartBtn:hover, #finalizeSellBtn:hover {
+      background-color: #ffffff !important; /* white background */
+      color: #0000ff !important; /* blue text */
+    }
+    input, select, textarea {
+      border-color: #0000ff !important; /* blue border */
+      color: #0000ff !important; /* blue text */
+      background-color: #ffffff !important; /* white background */
+    }
+    .text-blue-500 {
+      color: #0000ff !important; /* blue text */
+    }
+    .bg-blue-600 {
+      background-color: #0000ff !important; /* blue background */
+    }
+    .hover\:bg-blue-700:hover {
+      background-color: #ffffff !important; /* white background */
+      color: #0000ff !important; /* blue text */
+    }
+    #stockCards > div {
+      background-color: #0000ff !important; /* blue background for cards */
+      color: #ffffff !important; /* white text for cards */
+    }
+    #cartItems span {
+      color: #0000ff !important; /* blue text */
+    }
+  </style>
+  <link rel="shortcut icon" href="favicongrow.png" type="image/x-icon">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+</head>
+
+<body class="bg-white min-h-screen flex flex-col">
+  <div class="flex flex-1">
+    <div id="mainContent" class="flex-1 p-4 overflow-auto" style="padding-bottom: 100px;">
+      <div class="flex justify-center items-center mb-4">
+        <img alt="Logo" class="h-10" src="logoprincipal.png" />
+      </div>
+
+      <div class="mb-4">
+        <input type="text" id="searchInput" placeholder="Pesquisar entregas..." class="w-full border border-gray-300 rounded px-3 py-2 mb-2" />
+        <select id="statusFilter" class="w-full border border-gray-300 rounded px-3 py-2">
+          <option value="pendente">Pendentes</option>
+          <option value="entregue">Entregues</option>
+        </select>
+      </div>
+
+      <section class="mb-8">
+        <h2 class="text-blue-600 text-2xl font-bold mb-4">Entregas</h2>
+        <div id="stockCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyB-bLmgFznNQp3bkMvDmsQMnLT7vrVU164",
+      authDomain: "pedemesa2-8aa4b.firebaseapp.com",
+      databaseURL: "https://pedemesa2-8aa4b-default-rtdb.firebaseio.com",
+      projectId: "pedemesa2-8aa4b",
+      storageBucket: "pedemesa2-8aa4b.firebasestorage.app",
+      messagingSenderId: "1069265349974",
+      appId: "1:1069265349974:web:fe2e419dfdc8f7fcc3faf7",
+      measurementId: "G-R439L23HLX"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    const stockCards = document.getElementById('stockCards');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+
+    function createCard(key, entrega) {
+      const card = document.createElement('div');
+      card.className = 'bg-white rounded-lg shadow p-4 flex flex-col space-y-4 text-black';
+
+      const header = document.createElement('div');
+      header.className = 'flex justify-between items-center mb-2';
+      const title = document.createElement('h3');
+      title.className = 'text-lg font-semibold';
+      title.textContent = entrega.nome || 'Entrega';
+      const date = document.createElement('span');
+      date.className = 'text-sm text-gray-600';
+      date.textContent = entrega.dataPedido || '';
+      header.appendChild(title);
+      header.appendChild(date);
+      card.appendChild(header);
+
+      const client = document.createElement('p');
+      client.textContent = `Cliente: ${entrega.nome || ''}`;
+      card.appendChild(client);
+
+      const address = document.createElement('p');
+      address.textContent = `Endereço: ${entrega.endereco || ''}`;
+      card.appendChild(address);
+
+      const phone = document.createElement('p');
+      phone.textContent = `Telefone: ${entrega.telefone || 'N/A'}`;
+      card.appendChild(phone);
+
+      const paymentType = document.createElement('p');
+      paymentType.textContent = `Pagamento: ${entrega.formaPagamento || ''}`;
+      card.appendChild(paymentType);
+
+      // Items
+      const itemsContainer = document.createElement('div');
+      itemsContainer.className = 'mt-4';
+      let total = 0;
+
+      if (entrega.itens && Array.isArray(entrega.itens)) {
+        const itemsList = document.createElement('ul');
+        itemsList.className = 'list-disc list-inside';
+        entrega.itens.forEach(item => {
+          const li = document.createElement('li');
+          const quantity = item.quantity || item.quantidade || 1;
+          const unitPrice = item.piece?.valor ?? item.valor ?? 0;
+          const itemTotal = quantity * unitPrice;
+          total += itemTotal;
+          li.textContent = `${item.piece?.nome || item.nome || 'Item'} (x${quantity}) - R$ ${itemTotal.toFixed(2)}`;
+          itemsList.appendChild(li);
+        });
+        itemsContainer.appendChild(itemsList);
+      }
+
+      card.appendChild(itemsContainer);
+
+      const totalElement = document.createElement('p');
+      totalElement.textContent = `Total: R$ ${total.toFixed(2)}`;
+      totalElement.className = 'font-bold mt-2';
+      card.appendChild(totalElement);
+
+      // Buttons
+      const buttonsContainer = document.createElement('div');
+      buttonsContainer.className = 'flex space-x-4 mt-4';
+
+      if (entrega.status !== 'entregue') {
+        const deliverButton = document.createElement('button');
+        deliverButton.textContent = 'Marcar como Entregue';
+        deliverButton.className = 'bg-green-600 text-white py-2 px-4 rounded hover:bg-green-700 flex-1';
+        deliverButton.onclick = () => {
+          database.ref(`comandas/${key}`).update({ status: 'entregue' }).then(() => {
+            alert('Entrega marcada como realizada!');
+            renderStockCards();
+          }).catch(err => {
+            alert('Erro ao atualizar status: ' + err.message);
+          });
+        };
+        buttonsContainer.appendChild(deliverButton);
+      } else {
+        const statusElement = document.createElement('p');
+        statusElement.textContent = 'Status: Entregue';
+        statusElement.className = 'text-green-600 font-bold';
+        buttonsContainer.appendChild(statusElement);
+      }
+
+      card.appendChild(buttonsContainer);
+      return card;
+    }
+
+    function renderStockCards() {
+      const status = statusFilter.value;
+      const filter = searchInput.value.toLowerCase();
+
+      database.ref('comandas').once('value').then(snapshot => {
+        const data = snapshot.val() || {};
+        stockCards.innerHTML = '';
+        let foundAny = false;
+
+        Object.entries(data).forEach(([key, comanda]) => {
+          // Filter by delivery type
+          if (comanda.tipoEntrega !== 'delivery') return;
+
+          // Filter by status
+          if (status === 'pendente' && comanda.status === 'entregue') return;
+          if (status === 'entregue' && comanda.status !== 'entregue') return;
+
+          // Filter by search
+          if (filter && !comanda.nome?.toLowerCase().includes(filter) && !comanda.endereco?.toLowerCase().includes(filter)) return;
+
+          stockCards.appendChild(createCard(key, comanda));
+          foundAny = true;
+        });
+
+        if (!foundAny) {
+          const noResultMessage = document.createElement('p');
+          noResultMessage.textContent = 'Nenhuma entrega encontrada.';
+          noResultMessage.className = 'text-red-600 font-semibold text-center col-span-full';
+          stockCards.appendChild(noResultMessage);
+        }
+      });
+    }
+
+    searchInput.addEventListener('input', renderStockCards);
+    statusFilter.addEventListener('change', renderStockCards);
+
+    // Initial render
+    renderStockCards();
+  </script>
+
+  <!-- Bottom navigation -->
+  <style>
+    .bottom-main-container {
+      background-color: #ffffff;
+      padding: 20px 40px;
+      border-radius: 8px 8px 0 0;
+      box-shadow: 0 -2px 15px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 100%;
+      text-align: center;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      z-index: 100;
+    }
+    .bottom-blocks-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+    }
+    .bottom-block {
+      width: 120px;
+      max-width: 120px;
+      margin: 0;
+      padding: 15px;
+      background-color: #0000ff;
+      border-radius: 8px;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    .bottom-block i {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      color: #ffffff;
+    }
+    .bottom-block:hover {
+      background-color: #ffffff;
+      color: #0000ff;
+    }
+    @media (max-width: 768px) {
+      .bottom-block {
+        width: 90px;
+        max-width: 90px;
+        padding: 10px;
+        font-size: 0.9rem;
+      }
+    }
+    @media (max-width: 480px) {
+      .bottom-block {
+        width: 70px;
+        max-width: 70px;
+        padding: 8px;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+
+  <footer class="bottom-main-container" style="display: flex; justify-content: center; gap: 15px; padding: 8px 0;">
+    <a href="areadogarcom.html" class="bottom-block" title="Área do Garçom" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-tie" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="comandas.html" class="bottom-block" title="Comandas" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-receipt" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="usuarios.html" class="bottom-block" title="Usuários" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-plus" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="produtos.html" class="bottom-block" title="Produtos" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-plus-circle" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="paginapricipal.html" class="bottom-block" title="Tela Inicial" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-home" style="font-size: 1.4rem;"></i>
+    </a>
+  </footer>
+</body>
+
+</html>

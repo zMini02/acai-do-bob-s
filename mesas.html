@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="min-h-screen">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>Mesas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #ffffff !important;
+      color: #0000ff !important; /* blue text */
+    }
+    h2, h3, label {
+      color: #ffffff !important; /* blue text */
+    }
+    button, #cartButton, #cancelSellBtn, #finalizeCartBtn, #finalizeSellBtn {
+      background-color: #0000ff !important; /* blue background */
+      color: #ffffff !important; /* white text */
+    }
+    button:hover, #cartButton:hover, #cancelSellBtn:hover, #finalizeCartBtn:hover, #finalizeSellBtn:hover {
+      background-color: #ffffff !important; /* white background */
+      color: #0000ff !important; /* blue text */
+    }
+    input, select, textarea {
+      border-color: #0000ff !important; /* blue border */
+      color: #0000ff !important; /* blue text */
+      background-color: #ffffff !important; /* white background */
+    }
+    .text-blue-500 {
+      color: #0000ff !important; /* blue text */
+    }
+    .bg-blue-600 {
+      background-color: #0000ff !important; /* blue background */
+    }
+    .hover\:bg-blue-700:hover {
+      background-color: #0000cc !important; /* darker blue background */
+      color: #ffffff !important; /* white text */
+    }
+    #stockCards > div {
+      background-color: #0000ff !important; /* blue background for cards */
+      color: #ffffff !important; /* white text for cards */
+    }
+    #cartItems span {
+      color: #0000ff !important; /* blue text */
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #print-comanda, #print-comanda * { visibility: visible; }
+      #print-comanda {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 48mm;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 12px;
+      }
+    }
+    #print-comanda {
+      display: none;
+      width: 48mm;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
+      background: #fff;
+      color: #000;
+      padding: 8px;
+    }
+  </style>
+  <link rel="shortcut icon" href="favicongrow.png" type="image/x-icon">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+</head>
+<body class="bg-white min-h-screen flex flex-col">
+  <div class="flex flex-1">
+    <div id="mainContent" class="flex-1 p-4 overflow-auto" style="padding-bottom: 100px;">
+      <div class="flex justify-between items-center mb-4">
+        <div class="flex-1 flex justify-center">
+          <img alt="Logo" class="h-10" src="logoprincipal.png" />
+        </div>
+        <div class="flex items-center space-x-4">
+          <i class="fas fa-user-circle text-blue-500 text-2xl"></i>
+        </div>
+      </div>
+      <div class="mb-4 flex space-x-4 items-center">
+        <input type="text" id="searchInput" placeholder="Pesquisar peças..." class="flex-1 border border-gray-300 rounded px-3 py-2" />
+      <!-- Removed statusFilter select to retire option to filter comandas ativas -->
+      <!--
+      <select id="statusFilter" class="border border-gray-300 rounded px-3 py-2">
+        <option value="ativas" selected>Comandas Ativas</option>
+        <option value="fechadas">Comandas Fechadas</option>
+      </select>
+      -->
+      </div>
+      <button id="openCadastrarMesasModalBtn" class="fixed bottom-20 right-6 bg-green-600 text-white py-4 px-6 rounded-full shadow-lg hover:bg-green-700 text-3xl font-bold z-50">+</button>
+
+      <!-- Section for Mesa Cards -->
+      <section class="mb-8">
+        <h2 class="text-blue-500 text-2xl font-bold mb-4">Mesas</h2>
+        <div id="mesaCardsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- Modal for Cadastrar Mesas -->
+      <div id="cadastrarMesasModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md max-h-[80vh] overflow-auto relative">
+          <h2 class="text-blue-500 text-xl font-bold mb-4">Cadastrar Mesas</h2>
+          <form id="cadastrarMesasForm" class="space-y-4">
+            <div>
+              <label for="modalMesaStart" class="block font-semibold mb-1 text-blue-500">Mesa Início:</label>
+              <input type="number" id="modalMesaStart" min="1" required class="w-full border border-gray-300 rounded-md p-2" />
+            </div>
+            <div>
+              <label for="modalMesaEnd" class="block font-semibold mb-1 text-blue-500">Mesa Fim:</label>
+              <input type="number" id="modalMesaEnd" min="1" required class="w-full border border-gray-300 rounded-md p-2" />
+            </div>
+            <div class="flex justify-end space-x-2">
+              <button type="button" id="cancelCadastrarMesasBtn" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">Cancelar</button>
+              <button type="submit" class="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700">Cadastrar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Modal -->
+  <div id="sellModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-6 w-full max-w-md max-h-[80vh] overflow-auto relative">
+      <h2 class="text-green-600 text-xl font-bold mb-4">Registrar Venda de Acessório</h2>
+      <form id="sellForm" class="space-y-4">
+        <div>
+          <label for="sellQuantity" class="block font-semibold mb-1">Quantidade Retirada:</label>
+          <select id="sellQuantity" required class="w-full border border-gray-300 rounded-md p-2"></select>
+        </div>
+        <div>
+          <label for="sellClient" class="block font-semibold mb-1">Cliente:</label>
+          <input type="text" id="sellClient" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="paymentMethod" class="block font-semibold mb-1">Forma de Pagamento:</label>
+          <select id="paymentMethod" required class="w-full border border-gray-300 rounded-md p-2">
+            <option value="" disabled selected>Selecione a forma de pagamento</option>
+            <option value="Pix">Pix</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão">Cartão</option>
+            <option value="Devendo">Devendo</option>
+          </select>
+        </div>
+        <div>
+          <label for="sellUnitPrice" class="block font-semibold mb-1">Valor Unitário (R$):</label>
+          <input type="number" id="sellUnitPrice" min="0" step="0.01" required class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div>
+          <label for="sellDetails" class="block font-semibold mb-1">Detalhes do Acessório:</label>
+          <textarea id="sellDetails" rows="3" readonly class="w-full border border-gray-300 rounded-md p-2 bg-gray-100"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button type="button" id="cancelSellBtn" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">Cancelar</button>
+          <button type="submit" class="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700">Finalizar Venda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="print-comanda"></div>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyB-bLmgFznNQp3bkMvDmsQMnLT7vrVU164",
+      authDomain: "pedemesa2-8aa4b.firebaseapp.com",
+      databaseURL: "https://pedemesa2-8aa4b-default-rtdb.firebaseio.com",
+      projectId: "pedemesa2-8aa4b",
+      storageBucket: "pedemesa2-8aa4b.firebasestorage.app",
+      messagingSenderId: "1069265349974",
+      appId: "1:1069265349974:web:fe2e419dfdc8f7fcc3faf7",
+      measurementId: "G-R439L23HLX"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    const stockCards = document.getElementById('stockCards');
+    const searchInput = document.getElementById('searchInput');
+    const cartModal = document.createElement('div');
+    cartModal.id = 'cartModal';
+    cartModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50';
+    cartModal.innerHTML = `
+      <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-[80vh] overflow-auto relative">
+        <h2 class="text-blue-600 text-xl font-bold mb-4">Carrinho</h2>
+        <ul id="cartItems" class="mb-4 space-y-2"></ul>
+        <div class="mb-4">
+          <label for="attendantInput" class="block font-semibold mb-1">Atendente:</label>
+          <input type="text" id="attendantInput" placeholder="Nome do atendente" class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div class="mb-4">
+          <label for="tableInput" class="block font-semibold mb-1">Mesa:</label>
+          <input type="text" id="tableInput" placeholder="Número da mesa" class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div class="mb-4">
+          <label for="notesInput" class="block font-semibold mb-1">Anotações:</label>
+          <textarea id="notesInput" placeholder="Anotações adicionais" rows="3" class="w-full border border-gray-300 rounded-md p-2"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button id="clearCartBtn" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">Limpar Comanda</button>
+          <button id="finalizeCartBtn" class="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700">Adicionar a Comanda</button>
+          <button id="closeCartBtn" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">Fechar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(cartModal);
+    document.getElementById('clearCartBtn').addEventListener('click', () => {
+      cart = [];
+      renderCart();
+      document.getElementById('attendantInput').value = '';
+      document.getElementById('tableInput').value = '';
+      document.getElementById('notesInput').value = '';
+    });
+    let cart = [];
+    function addToCart(key, piece, quantity = 1) {
+      const existingItem = cart.find(item => item.key === key);
+      if (existingItem) {
+        existingItem.quantity += quantity;
+      } else {
+        cart.push({ key, piece, quantity });
+      }
+      updateCartCount();
+      alert(`Produto "${piece.nome}" (quantidade: ${quantity}) adicionado ao carrinho.`);
+    }
+    function updateCartCount() {
+      const cartCountBadge = document.getElementById('cartCountBadge');
+      if (!cartCountBadge) return;
+      const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+      cartCountBadge.textContent = totalCount.toString();
+    }
+    function renderCart() {
+      const cartItems = document.getElementById('cartItems');
+      cartItems.innerHTML = '';
+      if (cart.length === 0) {
+        cartItems.innerHTML = '<li class="text-center text-gray-500">Carrinho vazio</li>';
+        return;
+      }
+      cart.forEach(({ key, piece, quantity }, index) => {
+        const li = document.createElement('li');
+        li.className = 'flex justify-between items-center border-b border-gray-300 pb-2';
+        li.innerHTML = `
+          <span>${piece.nome} (x${quantity})</span>
+          <button class="text-red-600 hover:text-red-800" data-index="${index}">&times;</button>
+        `;
+        cartItems.appendChild(li);
+      });
+      // Add event listeners for remove buttons
+      cartItems.querySelectorAll('button').forEach(button => {
+        button.addEventListener('click', e => {
+          const index = parseInt(e.target.getAttribute('data-index'));
+          cart.splice(index, 1);
+          renderCart();
+        });
+      });
+    }
+    // Removed cartButton event listener since cartButton was removed
+    // cartButton.addEventListener('click', () => {
+    //   renderCart();
+    //   cartModal.classList.remove('hidden');
+    // });
+    document.body.addEventListener('click', e => {
+      if (e.target.id === 'closeCartBtn') {
+        cartModal.classList.add('hidden');
+      }
+    });
+    document.body.addEventListener('click', e => {
+      if (e.target.id === 'finalizeCartBtn') {
+        if (cart.length === 0) {
+          alert('Carrinho vazio.');
+          return;
+        }
+        const attendant = document.getElementById('attendantInput').value.trim();
+        const table = document.getElementById('tableInput').value.trim();
+        const notes = document.getElementById('notesInput').value.trim();
+        if (!attendant || !table) {
+          alert('Por favor, preencha o atendente e a mesa.');
+          return;
+        }
+        const orderData = {
+          atendente: attendant,
+          mesa: table,
+          anotacoes: notes,
+          itens: cart,
+          dataPedido: new Date().toLocaleString('pt-BR', { hour12: false })
+        };
+        database.ref('comandas').push(orderData).then(() => {
+          alert('Comanda adicionada com sucesso!');
+          cart = [];
+          renderCart();
+          document.getElementById('attendantInput').value = '';
+          document.getElementById('tableInput').value = '';
+          document.getElementById('notesInput').value = '';
+          cartModal.classList.add('hidden');
+          renderStockCards();
+        }).catch(err => {
+          alert('Erro ao adicionar comanda: ' + err.message);
+        });
+      }
+    });
+/* Removed createCard function and renderStockCards function to retire cards de comanda */
+
+// Removed createCard function
+// Removed renderStockCards function
+
+searchInput.removeEventListener('input', renderStockCards);
+document.getElementById('statusFilter').removeEventListener('change', renderStockCards);
+
+let currentSellKey = null;
+    function openSellModal(key, piece) {
+      currentSellKey = key;
+      currentSellPiece = piece;
+      const sellQuantitySelect = document.getElementById('sellQuantity');
+      sellQuantitySelect.innerHTML = ''; // Clear existing options
+      for (let i = 1; i <= piece.quantidade; i++) {
+        const option = document.createElement('option');
+        option.value = i;
+        option.textContent = i;
+        sellQuantitySelect.appendChild(option);
+      }
+      sellQuantitySelect.value = 1;
+      document.getElementById('sellClient').value = '';
+      document.getElementById('paymentMethod').value = '';
+      const valorUnitario = (piece.valor ?? piece.valorEntrada ?? 0).toFixed(2);
+      document.getElementById('sellUnitPrice').value = valorUnitario;
+      document.getElementById('sellDetails').value = `Nome: ${piece.nome}\nQuantidade em estoque: ${piece.quantidade}\nValor unitário: R$ ${valorUnitario}${piece.codigoProduto ? `\nCódigo do Produto: ${piece.codigoProduto}` : ''}`;
+      sellModal.classList.remove('hidden');
+    }
+    document.getElementById('cancelSellBtn').onclick = () => sellModal.classList.add('hidden');
+    document.getElementById('paymentMethod').onchange = e => {
+      // Pix QR code toggle removed as per user request
+    };
+    document.getElementById('sellForm').onsubmit = e => {
+      e.preventDefault();
+      const qty = parseInt(document.getElementById('sellQuantity').value);
+      const client = document.getElementById('sellClient').value.trim();
+      const payment = document.getElementById('paymentMethod').value;
+      const unitPriceInput = parseFloat(document.getElementById('sellUnitPrice').value);
+      if (!qty || qty < 1 || !client || !payment || qty > currentSellPiece.quantidade || isNaN(unitPriceInput) || unitPriceInput < 0) {
+        alert('Verifique os dados preenchidos.');
+        return;
+      }
+      const vendaData = {
+        nome: currentSellPiece.nome,
+        quantidadeRetirada: qty,
+        cliente: client,
+        formaPagamento: payment,
+        valorUnitario: unitPriceInput,
+        dataVenda: new Date().toLocaleString('pt-BR', { hour12: false })
+      };
+      database.ref('vendas').push(vendaData).then(() => {
+        const novaQtd = currentSellPiece.quantidade - qty;
+        return database.ref(`produtos/${currentSellKey}`).update({ quantidade: novaQtd });
+      }).then(() => {
+        alert('Venda registrada com sucesso!');
+        sellModal.classList.add('hidden');
+        renderStockCards();
+      }).catch(err => alert('Erro: ' + err.message));
+    };
+    let lastComandas = [];
+
+async function fetchComandas() {
+  // Substitua a URL abaixo pela rota real que retorna as comandas em JSON
+  const res = await fetch('/api/comandas');
+  if (!res.ok) return [];
+  return await res.json();
+}
+
+function renderComandaHTML(comanda) {
+  // Ajuste conforme o formato real da sua comanda
+  return `
+    <div>
+      <div style="text-align:center;font-weight:bold;">COMANDA</div>
+      <div>ID: ${comanda.id}</div>
+      <div>Data: ${comanda.data}</div>
+      <hr>
+      <div>
+        ${comanda.itens.map(item => `
+          <div>${item.qtd}x ${item.nome} - R$${item.preco.toFixed(2)}</div>
+        `).join('')}
+      </div>
+      <hr>
+      <div>Total: <b>R$${comanda.total.toFixed(2)}</b></div>
+    </div>
+  `;
+}
+
+function printComanda(comanda) {
+  const printDiv = document.getElementById('print-comanda');
+  printDiv.innerHTML = renderComandaHTML(comanda);
+  printDiv.style.display = 'block';
+  window.print();
+  setTimeout(() => { printDiv.style.display = 'none'; }, 1000);
+}
+
+async function updateComandas() {
+  const comandas = await fetchComandas();
+  // Detecta novas comandas
+  const newComandas = comandas.filter(c => !lastComandas.some(lc => lc.id === c.id));
+  if (newComandas.length > 0) {
+    // Imprime cada nova comanda
+    newComandas.forEach(printComanda);
+  }
+  lastComandas = comandas;
+  // Atualize a lista de comandas na tela conforme necessário
+  // ...código para atualizar a interface...
+}
+
+// Atualiza a cada 5 segundos
+setInterval(updateComandas, 500000);
+updateComandas();
+// renderStockCards(); // Removed call to renderStockCards to retire cards de comanda
+  </script>
+
+  <script>
+    // Function to show comanda for a specific mesa using mesa code
+    function showComandaForMesa(mesaNumero, mesaCode) {
+      // Find comandas that have the same mesa code
+      database.ref('comandas').orderByChild('mesa').equalTo(mesaCode).once('value', (snapshot) => {
+        const comandas = [];
+        snapshot.forEach((childSnapshot) => {
+          comandas.push({
+            id: childSnapshot.key,
+            ...childSnapshot.val()
+          });
+        });
+
+        if (comandas.length === 0) {
+          alert(`Nenhuma comanda encontrada para a Mesa ${mesaNumero}`);
+          return;
+        }
+
+        // Create modal to display comandas
+        const modal = document.createElement('div');
+        modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+        modal.innerHTML = `
+          <div class="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-auto">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="text-blue-500 text-xl font-bold">Comandas da Mesa ${mesaNumero}</h2>
+              <button class="text-gray-500 hover:text-gray-700 text-2xl" onclick="this.closest('.fixed').remove()">&times;</button>
+            </div>
+            <div id="comandasList" class="space-y-4">
+              ${comandas.map(comanda => `
+                <div class="border border-gray-300 rounded-lg p-4">
+                  <div class="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 class="font-bold text-blue-500">Comanda #${comanda.id.substring(0, 8)}</h3>
+                      <p class="text-sm text-gray-600">Data: ${comanda.dataPedido}</p>
+                      <p class="text-sm text-gray-600">Atendente: ${comanda.atendente || 'Não informado'}</p>
+                      ${comanda.anotacoes ? `<p class="text-sm text-gray-600">Anotações: ${comanda.anotacoes}</p>` : ''}
+                    </div>
+                    <button class="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600" onclick="printComanda('${comanda.id}')">
+                      <i class="fas fa-print"></i> Imprimir
+                    </button>
+                  </div>
+                  <div class="border-t pt-2">
+                    <h4 class="font-semibold mb-2">Itens:</h4>
+                    <div class="space-y-1">
+                      ${comanda.itens.map(item => `
+                        <div class="flex justify-between text-sm">
+                          <span>${item.qtd || item.quantity || 1}x ${item.piece?.nome || item.nome || 'Item'}</span>
+                          <span>R$ ${((item.piece?.valor || item.valor || 0) * (item.qtd || item.quantity || 1)).toFixed(2)}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                    <div class="border-t mt-2 pt-2">
+                      <div class="flex justify-between font-bold">
+                        <span>Total:</span>
+                        <span>R$ ${comanda.itens.reduce((total, item) => {
+                          const price = (item.piece?.valor || item.valor || 0);
+                          const quantity = (item.qtd || item.quantity || 1);
+                          return total + (price * quantity);
+                        }, 0).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      });
+    }
+
+    // Function to print specific comanda
+    function printComanda(comandaId) {
+      database.ref('comandas/' + comandaId).once('value', (snapshot) => {
+        const comanda = snapshot.val();
+        if (!comanda) {
+          alert('Comanda não encontrada');
+          return;
+        }
+
+        const printDiv = document.getElementById('print-comanda');
+        printDiv.innerHTML = `
+          <div style="text-align:center;font-weight:bold;margin-bottom:10px;">COMANDA</div>
+          <div style="margin-bottom:5px;">Mesa: ${comanda.mesa}</div>
+          <div style="margin-bottom:5px;">Data: ${comanda.dataPedido}</div>
+          <div style="margin-bottom:5px;">Atendente: ${comanda.atendente || 'Não informado'}</div>
+          ${comanda.anotacoes ? `<div style="margin-bottom:5px;">Anotações: ${comanda.anotacoes}</div>` : ''}
+          <hr style="margin:10px 0;">
+          <div>
+            ${comanda.itens.map(item => `
+              <div style="margin-bottom:3px;">
+                ${item.qtd || item.quantity || 1}x ${item.piece?.nome || item.nome || 'Item'} - R$ ${((item.piece?.valor || item.valor || 0) * (item.qtd || item.quantity || 1)).toFixed(2)}
+              </div>
+            `).join('')}
+          </div>
+          <hr style="margin:10px 0;">
+          <div style="font-weight:bold;text-align:right;">
+            Total: R$ ${comanda.itens.reduce((total, item) => {
+              const price = (item.piece?.valor || item.valor || 0);
+              const quantity = (item.qtd || item.quantity || 1);
+              return total + (price * quantity);
+            }, 0).toFixed(2)}
+          </div>
+        `;
+        printDiv.style.display = 'block';
+        window.print();
+        setTimeout(() => { printDiv.style.display = 'none'; }, 1000);
+      });
+    }
+
+    // Function to create a small card for a mesa
+async function fetchComandasTotals() {
+  const snapshot = await database.ref('comandas').once('value');
+  const totals = {};
+  snapshot.forEach(childSnapshot => {
+    const comanda = childSnapshot.val();
+    if (comanda.mesa && comanda.itens) {
+      let total = 0;
+      Object.values(comanda.itens).forEach(item => {
+        const price = (item.piece && item.piece.valor) || 0;
+        const quantity = item.qtd || 0;
+        total += price * quantity;
+      });
+      totals[comanda.mesa] = total;
+    }
+  });
+  return totals;
+}
+
+function createMesaCard(mesa, total, mesaKey) {
+  const card = document.createElement('div');
+  // Set card background color based on usado status
+  if (mesa.usado) {
+    card.className = 'bg-red-600 text-white rounded p-4 flex flex-col items-center justify-center cursor-pointer hover:bg-red-700 relative';
+  } else {
+    card.className = 'bg-green-600 text-white rounded p-4 flex flex-col items-center justify-center cursor-pointer hover:bg-green-700 relative';
+  }
+  
+  const mesaText = document.createElement('div');
+  mesaText.textContent = `Mesa ${mesa.numero}`;
+  card.appendChild(mesaText);
+  
+  if (total !== undefined) {
+    const totalText = document.createElement('div');
+    totalText.textContent = mesa.usado ? 'Ocupada' : 'Livre';
+    totalText.className = 'mt-2 text-sm';
+    card.appendChild(totalText);
+  }
+  
+  // Add delete button
+  const deleteBtn = document.createElement('button');
+  deleteBtn.innerHTML = '<i class="fas fa-trash"></i>';
+  deleteBtn.className = 'absolute top-1 right-1 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-700 z-10';
+  deleteBtn.title = 'Excluir mesa';
+  deleteBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); // Prevent card click event
+    if (confirm(`Tem certeza que deseja excluir a Mesa ${mesa.numero}?`)) {
+      deleteMesa(mesaKey);
+    }
+  });
+  card.appendChild(deleteBtn);
+  
+  // Add click event to show comanda (only on card, not on delete button)
+  card.addEventListener('click', (e) => {
+    if (e.target !== deleteBtn && !deleteBtn.contains(e.target)) {
+      showComandaForMesa(mesa.numero, mesaKey);
+    }
+  });
+  
+  return card;
+}
+
+// Function to delete a mesa
+function deleteMesa(mesa) {
+  // Find the mesa key in Firebase
+  database.ref('mesas').orderByChild('numero').equalTo(mesa.numero).once('value', (snapshot) => {
+    snapshot.forEach((childSnapshot) => {
+      const key = childSnapshot.key;
+      database.ref('mesas').child(key).remove()
+        .then(() => {
+          alert(`Mesa ${mesa.numero} excluída com sucesso!`);
+        })
+        .catch((error) => {
+          alert('Erro ao excluir mesa: ' + error.message);
+        });
+    });
+  });
+}
+
+function renderMesaCards(mesas, comandasTotals) {
+  const container = document.getElementById('mesaCardsContainer');
+  container.innerHTML = '';
+  mesas.forEach(mesa => {
+    const total = comandasTotals[mesa.numero] || 0;
+    const card = createMesaCard(mesa, total);
+    container.appendChild(card);
+  });
+}
+
+function setupRealTimeMesaCards() {
+  let mesasData = [];
+  let comandasTotals = {};
+
+  // Listen for mesas changes
+  database.ref('mesas').on('value', snapshot => {
+    mesasData = [];
+    snapshot.forEach(childSnapshot => {
+      mesasData.push(childSnapshot.val());
+    });
+    renderMesaCards(mesasData, comandasTotals);
+  });
+
+  // Listen for comandas changes
+  database.ref('comandas').on('value', snapshot => {
+    comandasTotals = {};
+    snapshot.forEach(childSnapshot => {
+      const comanda = childSnapshot.val();
+      if (comanda.mesa && comanda.itens) {
+        let total = 0;
+        Object.values(comanda.itens).forEach(item => {
+          const price = (item.piece && item.piece.valor) || 0;
+          const quantity = item.qtd || 0;
+          total += price * quantity;
+        });
+        if (comandasTotals[comanda.mesa]) {
+          comandasTotals[comanda.mesa] += total;
+        } else {
+          comandasTotals[comanda.mesa] = total;
+        }
+      }
+    });
+    renderMesaCards(mesasData, comandasTotals);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setupRealTimeMesaCards();
+});
+  </script>
+
+  <!-- Bottom buttons with icons and cards like paginapricipal.html -->
+  <style>
+    .bottom-main-container {
+      background-color: #ffffff; /* Branco principal */
+      padding: 5px 15px;
+      border-radius: 5px 5px 0 0;
+      box-shadow: 0 -2px 15px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 100%;
+      text-align: center;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      z-index: 100;
+    }
+    .bottom-blocks-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+    }
+    .bottom-block {
+      width: 120px;
+      max-width: 120px;
+      margin: 0;
+      padding: 15px;
+      background-color: #0000ff; /* Amarelo */
+      border-radius: 8px;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #0000ff; /* Texto branco */
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    .bottom-block i {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      color: #ffffff; /* Ícones brancos */
+    }
+    .bottom-block:hover {
+      background-color: #b36200; /* Tom mais claro de amarelo */
+    }
+    @media (max-width: 768px) {
+      .bottom-block {
+        width: 90px;
+        max-width: 90px;
+        padding: 10px;
+        font-size: 0.9rem;
+      }
+    }
+    @media (max-width: 480px) {
+      .bottom-block {
+        width: 70px;
+        max-width: 70px;
+        padding: 8px;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+  <footer class="bottom-main-container" style="display: flex; justify-content: center; gap: 15px; padding: 8px 0;">
+    <a href="areadogarcom.html" class="bottom-block" title="Área do Garçom" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-tie" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="comandas.html" class="bottom-block" title="Comandas" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-receipt" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="usuario.html" class="bottom-block" title="Usuarios" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-plus" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="mesas.html" class="bottom-block" title="Mesas" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-chair" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="produtos.html" class="bottom-block" title="Adicionar Produtos" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-plus-circle" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="paginapricipal.html" class="bottom-block" title="Tela Inicial" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-home" style="font-size: 1.4rem;"></i>
+    </a>
+  </footer>
+  <style>
+@media print {
+  body * { visibility: hidden; }
+  #print-comanda, #print-comanda * { visibility: visible; }
+  #print-comanda {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 48mm;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+  }
+}
+#print-comanda {
+  display: none;
+  width: 48mm;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  background: #fff;
+  color: #000;
+  padding: 8px;
+}
+</style>
+
+<div id="print-comanda"></div>
+
+<script>
+let lastIds = [];
+
+function getCards() {
+  // Ajuste o seletor conforme sua estrutura de card/comanda
+  return Array.from(document.querySelectorAll('.card-comanda'));
+}
+
+function checkForNewCards() {
+  const cards = getCards();
+  const ids = cards.map(card => card.getAttribute('data-id'));
+  const newIds = ids.filter(id => !lastIds.includes(id));
+  if (newIds.length > 0) {
+    window.print();
+  }
+  lastIds = ids;
+}
+
+setInterval(checkForNewCards, 5000);
+checkForNewCards();
+
+const cadastrarMesasModal = document.getElementById('cadastrarMesasModal');
+const openCadastrarMesasModalBtn = document.getElementById('openCadastrarMesasModalBtn');
+const cancelCadastrarMesasBtn = document.getElementById('cancelCadastrarMesasBtn');
+const cadastrarMesasForm = document.getElementById('cadastrarMesasForm');
+
+openCadastrarMesasModalBtn.addEventListener('click', () => {
+  cadastrarMesasModal.classList.remove('hidden');
+});
+
+cancelCadastrarMesasBtn.addEventListener('click', () => {
+  cadastrarMesasModal.classList.add('hidden');
+  cadastrarMesasForm.reset();
+});
+
+cadastrarMesasForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const start = parseInt(document.getElementById('modalMesaStart').value);
+  const end = parseInt(document.getElementById('modalMesaEnd').value);
+  if (isNaN(start) || isNaN(end) || start < 1 || end < 1 || end < start) {
+    alert('Por favor, insira um intervalo válido de mesas.');
+    return;
+  }
+  const promises = [];
+  for (let i = start; i <= end; i++) {
+    const mesaData = { numero: i };
+    const p = database.ref('mesas').push(mesaData);
+    promises.push(p);
+  }
+  Promise.all(promises).then(() => {
+    alert(`Mesas de ${start} até ${end} cadastradas com sucesso!`);
+    cadastrarMesasModal.classList.add('hidden');
+    cadastrarMesasForm.reset();
+  }).catch(err => {
+    alert('Erro ao cadastrar mesas: ' + err.message);
+  });
+});
+  </script>
+</body>
+</html>

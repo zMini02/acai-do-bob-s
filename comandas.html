@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="min-h-screen">
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+  <title>Comandas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #ffffff !important;
+      color: #0000ff !important; /* blue text */
+    }
+    h2, h3, label {
+      color: #ffffff !important; /* blue text */
+    }
+    button, #cartButton, #cancelSellBtn, #finalizeCartBtn, #finalizeSellBtn {
+      background-color: #0000ff !important; /* blue background */
+      color: #ffffff !important; /* white text */
+    }
+    button:hover, #cartButton:hover, #cancelSellBtn:hover, #finalizeCartBtn:hover, #finalizeSellBtn:hover {
+      background-color: #ffffff !important; /* white background */
+      color: #0000ff !important; /* blue text */
+    }
+    input, select, textarea {
+      border-color: #0000ff !important; /* blue border */
+      color: #0000ff !important; /* blue text */
+      background-color: #ffffff !important; /* white background */
+    }
+    .text-blue-500 {
+      color: #0000ff !important; /* blue text */
+    }
+    .bg-blue-600 {
+      background-color: #0000ff !important; /* blue background */
+    }
+    .hover\:bg-blue-700:hover {
+      background-color: #0000cc !important; /* darker blue background */
+      color: #ffffff !important; /* white text */
+    }
+    #stockCards > div {
+      background-color: #0000ff !important; /* blue background for cards */
+      color: #ffffff !important; /* white text for cards */
+    }
+    #cartItems span {
+      color: #0000ff !important; /* blue text */
+    }
+@media print {
+  body * { visibility: hidden; }
+  #print-comanda, #print-comanda * { visibility: visible; }
+  #print-comanda {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 58mm;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+  }
+}
+#print-comanda {
+  display: none;
+  width: 58mm;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  background: #fff;
+  color: #000;
+  padding: 8px;
+}
+  </style>
+  <link rel="shortcut icon" href="favicongrow.png" type="image/x-icon">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+</head>
+<body class="bg-white min-h-screen flex flex-col">
+  <div class="flex flex-1">
+    <div id="mainContent" class="flex-1 p-4 overflow-auto" style="padding-bottom: 100px;">
+      <div class="flex justify-between items-center mb-4">
+        <div class="flex-1 flex justify-center">
+          <img alt="Logo" class="h-10" src="logoprincipal.png" />
+        </div>
+        <div class="flex items-center space-x-4">
+          <i class="fas fa-user-circle text-blue-500 text-2xl"></i>
+        </div>
+      </div>
+      <div class="mb-4 flex space-x-4 items-center">
+        <input type="text" id="searchInput" placeholder="Pesquisar comandas..." class="flex-1 border border-gray-300 rounded px-3 py-2" />
+        <select id="statusFilter" class="border border-gray-300 rounded px-3 py-2">
+          <option value="ativas" selected>Comandas Ativas</option>
+          <option value="fechadas">Comandas Fechadas</option>
+        </select>
+      </div>
+      <section class="mb-8">
+        <h2 class="text-blue-500 text-2xl font-bold mb-4">Comandas</h2>
+        <div id="stockCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+    </div>
+  </div>
+  <!-- Modal -->
+  <div id="sellModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg p-3 w-full max-w-xs max-h-[50vh] overflow-auto relative">
+      <h2 class="text-green-600 text-base font-bold mb-2">Registrar Venda</h2>
+      <form id="sellForm" class="space-y-2">
+        <div>
+          <label for="sellQuantity" class="block font-semibold mb-1 text-sm">Quantidade:</label>
+          <select id="sellQuantity" required class="w-full border border-gray-300 rounded-md p-1 text-sm"></select>
+        </div>
+        <div>
+          <label for="sellClient" class="block font-semibold mb-1 text-sm">Cliente:</label>
+          <input type="text" id="sellClient" required class="w-full border border-gray-300 rounded-md p-1 text-sm" />
+        </div>
+        <div>
+          <label for="paymentMethod" class="block font-semibold mb-1 text-sm">Pagamento:</label>
+          <select id="paymentMethod" required class="w-full border border-gray-300 rounded-md p-1 text-sm">
+            <option value="" disabled selected>Selecione</option>
+            <option value="Pix">Pix</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão">Cartão</option>
+            <option value="Devendo">Devendo</option>
+          </select>
+        </div>
+        <div>
+          <label for="sellUnitPrice" class="block font-semibold mb-1 text-sm">Valor (R$):</label>
+          <input type="number" id="sellUnitPrice" min="0" step="0.01" required class="w-full border border-gray-300 rounded-md p-1 text-sm" />
+        </div>
+        <div>
+          <label for="sellDetails" class="block font-semibold mb-1 text-sm">Detalhes:</label>
+          <textarea id="sellDetails" rows="2" readonly class="w-full border border-gray-300 rounded-md p-1 text-sm bg-gray-100"></textarea>
+        </div>
+        <div class="flex justify-end space-x-1 pt-2">
+          <button type="button" id="cancelSellBtn" class="bg-gray-300 text-gray-700 py-1 px-2 rounded-md text-sm hover:bg-gray-400">Cancelar</button>
+          <button type="submit" class="bg-green-600 text-white py-1 px-2 rounded-md text-sm hover:bg-green-700">Finalizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="print-comanda"></div>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyB-bLmgFznNQp3bkMvDmsQMnLT7vrVU164",
+      authDomain: "pedemesa2-8aa4b.firebaseapp.com",
+      databaseURL: "https://pedemesa2-8aa4b-default-rtdb.firebaseio.com",
+      projectId: "pedemesa2-8aa4b",
+      storageBucket: "pedemesa2-8aa4b.firebasestorage.app",
+      messagingSenderId: "1069265349974",
+      appId: "1:1069265349974:web:fe2e419dfdc8f7fcc3faf7",
+      measurementId: "G-R439L23HLX"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    function playBeep() {
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const duration = 0.3; // duration of each beep
+      const interval = 0.4; // interval between beeps
+      const totalTime = 2; // total time
+      const numBeeps = Math.floor(totalTime / interval);
+      for (let i = 0; i < numBeeps; i++) {
+        const startTime = audioContext.currentTime + i * interval;
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        oscillator.frequency.setValueAtTime(800, startTime);
+        oscillator.type = 'sine';
+        gainNode.gain.setValueAtTime(0.3, startTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + duration);
+      }
+    }
+
+    let initialLoad = true;
+    let lastCountAtivas = 0;
+    let lastCountFechadas = 0;
+    const stockCards = document.getElementById('stockCards');
+    const searchInput = document.getElementById('searchInput');
+    const cartModal = document.createElement('div');
+    cartModal.id = 'cartModal';
+    cartModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50';
+    cartModal.innerHTML = `
+      <div class="bg-white rounded-lg p-6 w-full max-w-lg max-h-[80vh] overflow-auto relative">
+        <h2 class="text-blue-600 text-xl font-bold mb-4">Carrinho</h2>
+        <ul id="cartItems" class="mb-4 space-y-2"></ul>
+        <div class="mb-4">
+          <label for="clientInput" class="block font-semibold mb-1">Cliente:</label>
+          <input type="text" id="clientInput" placeholder="Nome do cliente" class="w-full border border-gray-300 rounded-md p-2" />
+        </div>
+        <div class="mb-4">
+          <label for="addressSelect" class="block font-semibold mb-1">Endereço:</label>
+          <select id="addressSelect" class="w-full border border-gray-300 rounded-md p-2">
+            <option value="" disabled selected>Selecione o endereço</option>
+          </select>
+        </div>
+        <div class="mb-4">
+          <label for="notesInput" class="block font-semibold mb-1">Anotações:</label>
+          <textarea id="notesInput" placeholder="Anotações adicionais" rows="3" class="w-full border border-gray-300 rounded-md p-2"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button id="clearCartBtn" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">Limpar Comanda</button>
+          <button id="finalizeCartBtn" class="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700">Adicionar a Comanda</button>
+          <button id="closeCartBtn" class="bg-gray-300 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-400">Fechar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(cartModal);
+    document.getElementById('clearCartBtn').addEventListener('click', () => {
+      cart = [];
+      renderCart();
+      document.getElementById('attendantInput').value = '';
+      document.getElementById('tableInput').value = '';
+      document.getElementById('notesInput').value = '';
+    });
+    let cart = [];
+    function addToCart(key, piece, quantity = 1) {
+      const existingItem = cart.find(item => item.key === key);
+      if (existingItem) {
+        existingItem.quantity += quantity;
+      } else {
+        cart.push({ key, piece, quantity });
+      }
+      updateCartCount();
+      alert(`Produto "${piece.nome}" (quantidade: ${quantity}) adicionado ao carrinho.`);
+    }
+    function updateCartCount() {
+      const cartCountBadge = document.getElementById('cartCountBadge');
+      if (!cartCountBadge) return;
+      const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+      cartCountBadge.textContent = totalCount.toString();
+    }
+    function renderCart() {
+      const cartItems = document.getElementById('cartItems');
+      cartItems.innerHTML = '';
+      if (cart.length === 0) {
+        cartItems.innerHTML = '<li class="text-center text-gray-500">Carrinho vazio</li>';
+        return;
+      }
+      cart.forEach(({ key, piece, quantity }, index) => {
+        const li = document.createElement('li');
+        li.className = 'flex justify-between items-center border-b border-gray-300 pb-2';
+        li.innerHTML = `
+          <span>${piece.nome} (x${quantity})</span>
+          <button class="text-red-600 hover:text-red-800" data-index="${index}">&times;</button>
+        `;
+        cartItems.appendChild(li);
+      });
+      // Add event listeners for remove buttons
+      cartItems.querySelectorAll('button').forEach(button => {
+        button.addEventListener('click', e => {
+          const index = parseInt(e.target.getAttribute('data-index'));
+          cart.splice(index, 1);
+          renderCart();
+        });
+      });
+    }
+    // Removed cartButton event listener since cartButton was removed
+    // cartButton.addEventListener('click', () => {
+    //   renderCart();
+    //   cartModal.classList.remove('hidden');
+    // });
+    document.body.addEventListener('click', e => {
+      if (e.target.id === 'closeCartBtn') {
+        cartModal.classList.add('hidden');
+      }
+    });
+    document.body.addEventListener('click', e => {
+      if (e.target.id === 'finalizeCartBtn') {
+        if (cart.length === 0) {
+          alert('Carrinho vazio.');
+          return;
+        }
+        const attendant = document.getElementById('attendantInput').value.trim();
+        const notes = document.getElementById('notesInput').value.trim();
+        if (!attendant) {
+          alert('Por favor, preencha o atendente.');
+          return;
+        }
+        // Prepare items for Firebase - simplify the structure
+        const simplifiedItems = cart.map(item => ({
+          nome: item.piece.nome,
+          quantidade: item.quantity,
+          valor: item.piece.valor || 0,
+          codigoProduto: item.piece.codigoProduto || '',
+          key: item.key
+        }));
+
+        const orderData = {
+          atendente: attendant,
+          anotacoes: notes,
+          itens: simplifiedItems,
+          dataPedido: new Date().toLocaleString('pt-BR', { hour12: false }),
+          timestamp: firebase.database.ServerValue.TIMESTAMP
+        };
+        
+        // Enviar para o banco comandas
+        database.ref('comandas').push(orderData)
+          .then(() => {
+            alert('Comanda adicionada com sucesso!');
+            cart = [];
+            renderCart();
+            document.getElementById('attendantInput').value = '';
+            document.getElementById('tableInput').value = '';
+            document.getElementById('notesInput').value = '';
+            cartModal.classList.add('hidden');
+            renderStockCards();
+          })
+          .catch(err => {
+            console.error('Erro ao adicionar comanda:', err);
+            alert('Erro ao adicionar comanda: ' + err.message);
+          });
+      }
+    });
+    // Create a card for a comanda entry
+
+async function createCard(key, comanda, status) {
+      const card = document.createElement('div');
+      card.className = 'bg-white rounded-lg shadow p-4 flex flex-col space-y-4 text-black';
+      const header = document.createElement('div');
+      header.className = 'flex justify-between items-center mb-2';
+      const title = document.createElement('h3');
+      title.className = 'text-lg font-semibold';
+      // Show client name as title
+      title.textContent = comanda.nome || 'Comanda';
+      const date = document.createElement('span');
+      date.className = 'text-sm text-gray-600';
+      date.textContent = comanda.dataPedido || '';
+      header.appendChild(title);
+      header.appendChild(date);
+      card.appendChild(header);
+      const client = document.createElement('p');
+      client.textContent = `${comanda.cliente || ''}`;
+      card.appendChild(client);
+      const address = document.createElement('p');
+      address.textContent = `Endereço: ${comanda.endereco || ''}`;
+      card.appendChild(address);
+      const paymentType = document.createElement('p');
+      paymentType.textContent = `Tipo de Pagamento: ${comanda.formaPagamento || comanda.tipoPagamento || ''}`;
+      card.appendChild(paymentType);
+      const table = document.createElement('p');
+      table.textContent = `Mesa: ${comanda.mesa || 'SN'}`;
+      card.appendChild(table);
+      if (comanda.anotacoes) {
+        const notes = document.createElement('p');
+        notes.textContent = `Anotações: ${comanda.anotacoes}`;
+        card.appendChild(notes);
+      }
+      
+      // Container for all items
+      const itemsContainer = document.createElement('div');
+      itemsContainer.className = 'mt-4';
+      
+      let totalValue = 0;
+      
+      // Original items from comanda
+      if (comanda.itens && Array.isArray(comanda.itens)) {
+        const originalItemsTitle = document.createElement('h4');
+        originalItemsTitle.className = 'font-semibold text-sm mt-2 mb-1';
+        originalItemsTitle.textContent = 'Itens Originais:';
+        itemsContainer.appendChild(originalItemsTitle);
+        
+        const itemsList = document.createElement('ul');
+        itemsList.className = 'list-disc list-inside';
+        comanda.itens.forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = `${item.piece?.nome || item.nome || 'Item'} (x${item.quantity || item.quantidade || 1})`;
+          itemsList.appendChild(li);
+          
+          // Calculate total value
+          const quantity = item.quantity || item.quantidade || 1;
+          const unitPrice = item.piece?.valor ?? item.valor ?? item.valorEntrada ?? 0;
+          totalValue += quantity * unitPrice;
+        });
+        itemsContainer.appendChild(itemsList);
+      }
+      
+      // Display complements for each item
+      if (comanda.itens && Array.isArray(comanda.itens)) {
+        comanda.itens.forEach(item => {
+          if (item.complementos && Array.isArray(item.complementos) && item.complementos.length > 0) {
+            const complementsTitle = document.createElement('h4');
+            complementsTitle.className = 'font-semibold text-sm mt-2 mb-1';
+            complementsTitle.textContent = 'Complementos:';
+            itemsContainer.appendChild(complementsTitle);
+            
+            const complementsList = document.createElement('ul');
+            complementsList.className = 'list-disc list-inside ml-4';
+            
+            item.complementos.forEach(complement => {
+              const li = document.createElement('li');
+              li.className = 'text-sm';
+              li.textContent = complement.nome || 'Complemento';
+              complementsList.appendChild(li);
+            });
+            
+            itemsContainer.appendChild(complementsList);
+          }
+        });
+      }
+      
+      // Additional products from addprodutos (keeping this for backward compatibility)
+      try {
+        const addProdutosSnapshot = await database.ref('addprodutos').once('value');
+        const addProdutosData = addProdutosSnapshot.val() || {};
+        
+        const additionalProducts = [];
+        Object.entries(addProdutosData).forEach(([prodKey, prodData]) => {
+          if (prodData.comandaKey === key) {
+            additionalProducts.push({ key: prodKey, ...prodData });
+          }
+        });
+        
+        if (additionalProducts.length > 0) {
+          const additionalItemsTitle = document.createElement('h4');
+          additionalItemsTitle.className = 'font-semibold text-sm mt-3 mb-1';
+          additionalItemsTitle.textContent = 'Produtos Adicionais:';
+          itemsContainer.appendChild(additionalItemsTitle);
+          
+          const additionalList = document.createElement('ul');
+          additionalList.className = 'list-disc list-inside';
+          
+          additionalProducts.forEach(prod => {
+            const li = document.createElement('li');
+            const prodName = prod.produto?.nome || prod.nome || 'Produto';
+            const quantity = prod.quantidade || 1;
+            li.textContent = `${prodName} (x${quantity})`;
+            additionalList.appendChild(li);
+            
+            // Add to total value
+            const unitPrice = prod.produto?.valor ?? prod.valor ?? 0;
+            totalValue += quantity * unitPrice;
+          });
+          
+          itemsContainer.appendChild(additionalList);
+        }
+      } catch (error) {
+        console.error('Erro ao buscar produtos adicionais:', error);
+      }
+      
+      card.appendChild(itemsContainer);
+      
+      // Add total value display
+      const totalValueElement = document.createElement('p');
+      totalValueElement.textContent = `Total: R$ ${totalValue.toFixed(2)}`;
+      totalValueElement.className = 'font-bold mt-2';
+      card.appendChild(totalValueElement);
+      // Add buttons container
+const buttonsContainer = document.createElement('div');
+      buttonsContainer.className = 'flex space-x-4 mt-4';
+      if (status === 'ativas') {
+        const finalizeButton = document.createElement('button');
+        finalizeButton.textContent = 'Finalizar Comanda';
+        finalizeButton.className = 'bg-green-600 text-white py-2 px-4 rounded hover:bg-green-700 flex-1';
+finalizeButton.onclick = () => {
+  // Copy comanda to c_fechada and remove from comandas
+  database.ref(`comandas/${key}`).once('value').then(snapshot => {
+    const comandaData = snapshot.val();
+    if (!comandaData) {
+      return Promise.reject(new Error('Comanda não encontrada.'));
+    }
+    return database.ref('c_fechada').push(comandaData).then(() => {
+      return database.ref(`comandas/${key}`).remove();
+    });
+  }).then(() => {
+    // Remove "usado" property from mesa in the database
+    if (comanda.mesa) {
+      return database.ref(`mesas/${comanda.mesa}/usado`).remove().then(() => comanda.mesa);
+    }
+    return Promise.resolve(null);
+  }).then((mesa) => {
+    alert(`Comanda da Mesa ${mesa || ''} finalizada com sucesso.`);
+    renderStockCards();
+  }).catch(err => {
+    alert('Erro ao finalizar comanda: ' + err.message);
+  });
+};
+        const addProductsButton = document.createElement('button');
+        addProductsButton.textContent = 'Adicionar Produtos';
+        addProductsButton.className = 'bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700 flex-1';
+        addProductsButton.onclick = () => {
+          openAddProductsModal(key, comanda);
+        };
+
+        buttonsContainer.appendChild(finalizeButton);
+        buttonsContainer.appendChild(addProductsButton);
+      } else if (status === 'fechadas') {
+        const printButton = document.createElement('button');
+        printButton.textContent = 'Imprimir Comanda';
+        printButton.className = 'bg-yellow-600 text-white py-2 px-4 rounded hover:bg-yellow-700 flex-1';
+        printButton.onclick = () => {
+          // Implement print logic here, for now alert
+          alert(`Imprimir Comanda da Mesa ${comanda.mesa || ''}`);
+        };
+        const pullClientButton = document.createElement('button');
+        pullClientButton.textContent = 'Puxar Cliente';
+        pullClientButton.className = 'bg-purple-600 text-white py-2 px-4 rounded hover:bg-purple-700 flex-1';
+        pullClientButton.onclick = () => {
+          cartModal.classList.remove('hidden');
+          document.getElementById('clientInput').value = comanda.cliente || '';
+        };
+        buttonsContainer.appendChild(printButton);
+      }
+      card.appendChild(buttonsContainer);
+      // Fetch mesa number from database and update title and table text
+      if (comanda.mesa) {
+        console.log('Fetching mesa for key:', comanda.mesa);
+        database.ref(`mesas/${comanda.mesa}`).once('value').then(snapshot => {
+          const mesaData = snapshot.val();
+          console.log('Mesa data fetched:', mesaData);
+          if (mesaData && mesaData.numero) {
+            title.textContent = `Mesa ${mesaData.numero}`;
+            table.textContent = `Mesa: ${mesaData.numero}`;
+          } else {
+            title.textContent = 'Mesa: desconhecida';
+            table.textContent = 'Mesa: desconhecida';
+          }
+        }).catch(err => {
+          console.error('Erro ao buscar mesa:', err);
+          title.textContent = 'Mesa: erro';
+          table.textContent = 'Mesa: erro';
+        });
+      }
+      return card;
+    } // Closing brace added here for createCard function
+
+// Render comandas cards from Firebase
+
+    function renderStockCards() {
+      const status = document.getElementById('statusFilter').value;
+      const dbRef = status === 'fechadas' ? database.ref('c_fechada') : database.ref('comandas');
+      
+      // Clear all existing cards immediately
+      stockCards.innerHTML = '';
+      
+      dbRef.once('value').then(async snapshot => {
+        const data = snapshot.val() || {};
+        const currentCount = Object.keys(data).length;
+        if (status === 'ativas' && !initialLoad && currentCount > lastCountAtivas) {
+          playBeep();
+        }
+        if (status === 'ativas') {
+          lastCountAtivas = currentCount;
+        } else {
+          lastCountFechadas = currentCount;
+        }
+        const filter = searchInput.value.toLowerCase();
+        let foundAny = false;
+        // Convert data object to array and sort by date descending
+        const sortedEntries = Object.entries(data).sort((a, b) => {
+          function parseDate(dateStr) {
+            // dateStr format: "dd/mm/yyyy, hh:mm:ss"
+            if (!dateStr) return new Date(0);
+            const [datePart, timePart] = dateStr.split(', ');
+            if (!datePart || !timePart) return new Date(0);
+            const [day, month, year] = datePart.split('/').map(Number);
+            const [hour, minute, second] = timePart.split(':').map(Number);
+            return new Date(year, month - 1, day, hour, minute, second);
+          }
+          const dateA = parseDate(a[1].dataPedido);
+          const dateB = parseDate(b[1].dataPedido);
+          return dateB - dateA; // descending order
+        });
+        for (const [key, comanda] of sortedEntries) {
+          // Filter by attendant or table or notes if needed
+          const attendant = (comanda.atendente || '').toLowerCase();
+          const table = (comanda.mesa || '').toLowerCase();
+          const notes = (comanda.anotacoes || '').toLowerCase();
+          // Additional filter by exact date match for active comandas
+          // Remove exact date match filter to avoid skipping cards unnecessarily
+          // if (status === 'ativas' && filter && comanda.dataPedido !== filter) continue;
+          if (filter && !attendant.includes(filter) && !table.includes(filter) && !notes.includes(filter)) continue;
+          const card = await createCard(key, comanda, status);
+          stockCards.appendChild(card);
+          foundAny = true;
+        }
+        if (!foundAny) {
+          const noResultMessage = document.createElement('p');
+          noResultMessage.textContent = 'Nenhuma comanda encontrada.';
+          noResultMessage.className = 'text-red-600 font-semibold text-center col-span-full';
+          stockCards.appendChild(noResultMessage);
+        }
+        initialLoad = false;
+      });
+    }
+    searchInput.addEventListener('input', renderStockCards);
+    document.getElementById('statusFilter').addEventListener('change', renderStockCards);
+    let currentSellKey = null;
+    function openSellModal(key, piece) {
+      currentSellKey = key;
+      currentSellPiece = piece;
+      const sellQuantitySelect = document.getElementById('sellQuantity');
+      sellQuantitySelect.innerHTML = ''; // Clear existing options
+      for (let i = 1; i <= piece.quantidade; i++) {
+        const option = document.createElement('option');
+        option.value = i;
+        option.textContent = i;
+        sellQuantitySelect.appendChild(option);
+      }
+      sellQuantitySelect.value = 1;
+      document.getElementById('sellClient').value = '';
+      document.getElementById('paymentMethod').value = '';
+      const valorUnitario = (piece.valor ?? piece.valorEntrada ?? 0).toFixed(2);
+      document.getElementById('sellUnitPrice').value = valorUnitario;
+      document.getElementById('sellDetails').value = `Nome: ${piece.nome}\nQuantidade em estoque: ${piece.quantidade}\nValor unitário: R$ ${valorUnitario}${piece.codigoProduto ? `\nCódigo do Produto: ${piece.codigoProduto}` : ''}`;
+      sellModal.classList.remove('hidden');
+    }
+    document.getElementById('cancelSellBtn').onclick = () => sellModal.classList.add('hidden');
+    document.getElementById('paymentMethod').onchange = e => {
+      // Pix QR code toggle removed as per user request
+    };
+    document.getElementById('sellForm').onsubmit = e => {
+      e.preventDefault();
+      const qty = parseInt(document.getElementById('sellQuantity').value);
+      const client = document.getElementById('sellClient').value.trim();
+      const payment = document.getElementById('paymentMethod').value;
+      const unitPriceInput = parseFloat(document.getElementById('sellUnitPrice').value);
+      if (!qty || qty < 1 || !client || !payment || qty > currentSellPiece.quantidade || isNaN(unitPriceInput) || unitPriceInput < 0) {
+        alert('Verifique os dados preenchidos.');
+        return;
+      }
+      const vendaData = {
+        nome: currentSellPiece.nome,
+        quantidadeRetirada: qty,
+        cliente: client,
+        formaPagamento: payment,
+        valorUnitario: unitPriceInput,
+        dataVenda: new Date().toLocaleString('pt-BR', { hour12: false })
+      };
+      database.ref('vendas').push(vendaData).then(() => {
+        const novaQtd = currentSellPiece.quantidade - qty;
+        return database.ref(`produtos/${currentSellKey}`).update({ quantidade: novaQtd });
+      }).then(() => {
+        alert('Venda registrada com sucesso!');
+        sellModal.classList.add('hidden');
+        renderStockCards();
+      }).catch(err => alert('Erro: ' + err.message));
+    };
+    let lastComandas = [];
+
+async function fetchComandas() {
+    // Fetch comandas from Firebase Realtime Database
+    const status = document.getElementById('statusFilter').value;
+    const dbRef = status === 'fechadas' ? database.ref('c_fechada') : database.ref('comandas');
+    const snapshot = await dbRef.once('value');
+    const data = snapshot.val() || {};
+    // Convert data object to array with keys
+    return Object.entries(data).map(([id, comanda]) => ({ id, ...comanda }));
+}
+
+function renderComandaHTML(comanda) {
+  // Adjust according to your comanda format
+  return `
+    <div>
+      <div style="text-align:center;font-weight:bold;">COMANDA</div>
+      <div>ID: ${comanda.id}</div>
+      <div>Data: ${comanda.dataPedido || comanda.data || ''}</div>
+      <hr>
+      <div>
+        ${(comanda.itens || []).map(item => `
+          <div>${item.quantity || item.qtd || 1}x ${item.piece?.nome || item.nome || 'Item'} - R$${(item.piece?.valor ?? item.valor ?? 0).toFixed(2)}</div>
+        `).join('')}
+      </div>
+      <hr>
+      <div>Total: <b>R$${(comanda.total || 0).toFixed(2)}</b></div>
+    </div>
+  `;
+}
+
+function printComanda(comanda) {
+  const printDiv = document.getElementById('print-comanda');
+  printDiv.innerHTML = renderComandaHTML(comanda);
+  printDiv.style.display = 'block';
+  window.print();
+  setTimeout(() => { printDiv.style.display = 'none'; }, 1000);
+}
+
+async function updateComandas() {
+  const comandas = await fetchComandas();
+  // Detect new comandas
+  const newComandas = comandas.filter(c => !lastComandas.some(lc => lc.id === c.id));
+  if (newComandas.length > 0) {
+    // Print each new comanda
+    newComandas.forEach(printComanda);
+  }
+  lastComandas = comandas;
+  // Update the list of comandas on screen as needed
+  // For example, re-render stock cards or comandas list
+  renderStockCards();
+}
+
+  // Simplified rendering - prevent duplicate comandas
+  let currentStatus = document.getElementById('statusFilter').value;
+  let comandasRef = null;
+  let listenersActive = false;
+
+  // Clean up existing listeners
+  function cleanupListeners() {
+    if (comandasRef && listenersActive) {
+      comandasRef.off();
+      listenersActive = false;
+    }
+  }
+
+  // Setup single listener for real-time updates
+  function setupSingleListener() {
+    cleanupListeners();
+    
+    const status = document.getElementById('statusFilter').value;
+    comandasRef = status === 'fechadas' ? database.ref('c_fechada') : database.ref('comandas');
+    
+    // Single listener for all changes
+    comandasRef.on('value', snapshot => {
+      renderStockCards();
+    });
+    
+    listenersActive = true;
+  }
+
+  // Initial setup - single listener
+  setupSingleListener();
+
+  // Update listeners when status filter changes
+  document.getElementById('statusFilter').addEventListener('change', () => {
+    setupSingleListener();
+  });
+
+  // Update on search input change
+  searchInput.addEventListener('input', () => {
+    // When search input changes, we don't need to call renderStockCards directly
+    // The filtering is handled within renderStockCards based on the search input value
+  });
+
+  // Remove duplicate checking and polling
+  // Add modal for adding products to comanda
+  const addProductsModal = document.createElement('div');
+  addProductsModal.id = 'addProductsModal';
+  addProductsModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50';
+  addProductsModal.innerHTML = `
+    <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 w-full max-w-lg max-h-[85vh] overflow-auto relative shadow-2xl border border-blue-200">
+      <div class="flex items-center mb-6">
+        <i class="fas fa-plus-circle text-blue-600 text-2xl mr-3"></i>
+        <h2 class="text-blue-500 text-2xl font-bold">Adicionar Produtos à Comanda</h2>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-blue-500 font-semibold mb-2">Selecione um Produto:</label>
+        <ul id="productsList" class="mb-4 space-y-2 max-h-64 overflow-auto border-2 border-blue-300 rounded-lg p-3 bg-white shadow-inner"></ul>
+      </div>
+      
+      <div class="mb-6">
+        <label for="productQuantityInput" class="block text-blue-500 font-semibold mb-2">Quantidade:</label>
+        <input type="number" id="productQuantityInput" min="1" value="1" class="w-full border-2 border-blue-300 rounded-lg p-3 text-blue-800 font-semibold focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all" />
+      </div>
+      
+      <div class="flex justify-end space-x-3 pt-4 border-t border-blue-200">
+        <button id="cancelAddProductsBtn" class="bg-gray-200 text-gray-700 py-3 px-6 rounded-lg hover:bg-gray-300 transition-all font-semibold shadow-md">
+          <i class="fas fa-times mr-2"></i>Cancelar
+        </button>
+        <button id="confirmAddProductsBtn" class="bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition-all font-semibold shadow-md">
+          <i class="fas fa-check mr-2"></i>Adicionar
+        </button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(addProductsModal);
+
+  let selectedComandaKey = null;
+  let selectedComandaData = null;
+  let selectedProductKey = null;
+
+  function openAddProductsModal(key, comanda) {
+    selectedComandaKey = key;
+    selectedComandaData = comanda;
+    selectedProductKey = null;
+    const productsList = document.getElementById('productsList');
+    productsList.innerHTML = '<li>Carregando produtos...</li>';
+    addProductsModal.classList.remove('hidden');
+    // Fetch products from Firebase
+    database.ref('produtos').once('value').then(snapshot => {
+      const products = snapshot.val() || {};
+      productsList.innerHTML = '';
+          Object.entries(products).forEach(([prodKey, prod]) => {
+            const li = document.createElement('li');
+            li.className = 'cursor-pointer p-2 border border-gray-300 rounded hover:bg-blue-100';
+            li.textContent = `${prod.nome}`;
+            li.onclick = () => {
+              // Highlight selected product
+              Array.from(productsList.children).forEach(child => child.classList.remove('bg-blue-300'));
+              li.classList.add('bg-blue-300');
+              selectedProductKey = prodKey;
+            };
+            productsList.appendChild(li);
+          });
+    }).catch(err => {
+      productsList.innerHTML = `<li class="text-red-600">Erro ao carregar produtos: ${err.message}</li>`;
+    });
+  }
+
+  document.getElementById('cancelAddProductsBtn').onclick = () => {
+    addProductsModal.classList.add('hidden');
+  };
+
+  document.getElementById('confirmAddProductsBtn').onclick = () => {
+    if (!selectedProductKey) {
+      alert('Por favor, selecione um produto.');
+      return;
+    }
+    const quantityInput = document.getElementById('productQuantityInput');
+    const quantity = parseInt(quantityInput.value);
+    if (!quantity || quantity < 1) {
+      alert('Quantidade inválida.');
+      return;
+    }
+    // Get product data from Firebase again to ensure latest data
+    database.ref(`produtos/${selectedProductKey}`).once('value').then(snapshot => {
+      const product = snapshot.val();
+      if (!product) {
+        throw new Error('Produto não encontrado.');
+      }
+      // Não adicionar ao comandas, apenas a addprodutos
+      return database.ref('addprodutos').push({
+        comandaKey: selectedComandaKey,
+        produtoKey: selectedProductKey,
+        produto: product,
+        quantidade: quantity,
+        dataPedido: new Date().toLocaleString('pt-BR', { hour12: false }),
+        mesa: selectedComandaData.mesa
+      });
+    }).then(() => {
+      alert('Produto adicionado à comanda e ao banco /addprodutos com sucesso.');
+      addProductsModal.classList.add('hidden');
+      renderStockCards();
+    }).catch(err => {
+      alert('Erro ao adicionar produto: ' + err.message);
+    });
+  };
+  // Função para adicionar produto em /addprodutos
+  function addProduto(produto) {
+    // Salva o produto em /addprodutos
+    return database.ref('addprodutos').push(produto);
+  }
+
+  // Exemplo de uso ao adicionar produto (adicione onde for necessário):
+  // addProduto({ nome: 'Produto X', quantidade: 10, valor: 5.99 });
+
+  // Função para buscar comandas de /addprodutos
+  async function fetchComandas() {
+    // Busca comandas do banco /addprodutos
+    const snapshot = await database.ref('addprodutos').once('value');
+    const comandas = [];
+    snapshot.forEach(childSnapshot => {
+      const comanda = childSnapshot.val();
+      comanda.id = childSnapshot.key;
+      comandas.push(comanda);
+    });
+    return comandas;
+  }
+
+  // (Mantenha o resto do código de renderização e impressão de comandas normalmente)
+  </script>
+  <!-- Bottom buttons with icons and cards like paginapricipal.html -->
+  <style>
+    .bottom-main-container {
+      background-color: #ffffff; /* Branco principal */
+      padding: 20px 40px;
+      border-radius: 8px 8px 0 0;
+      box-shadow: 0 -2px 15px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 100%;
+      text-align: center;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      z-index: 100;
+    }
+    .bottom-blocks-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+    }
+    .bottom-block {
+      width: 120px;
+      max-width: 120px;
+      margin: 0;
+      padding: 15px;
+      background-color: #0000ff; /* Amarelo */
+      border-radius: 8px;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff; /* Texto branco */
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+    .bottom-block i {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      color: #ffffff; /* Ícones brancos */
+    }
+    .bottom-block:hover {
+      background-color: #b36200; /* Tom mais claro de amarelo */
+    }
+    @media (max-width: 768px) {
+      .bottom-block {
+        width: 90px;
+        max-width: 90px;
+        padding: 10px;
+        font-size: 0.9rem;
+      }
+    }
+    @media (max-width: 480px) {
+      .bottom-block {
+        width: 70px;
+        max-width: 70px;
+        padding: 8px;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+  <footer class="bottom-main-container" style="display: flex; justify-content: center; gap: 15px; padding: 8px 0;">
+    <a href="areadogarcom.html" class="bottom-block" title="Área do Garçom" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-tie" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="comandas.html" class="bottom-block" title="Comandas" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-receipt" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="usuario.html" class="bottom-block" title="Usuarios" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-user-plus" style="font-size: 1.4rem;"></i>
+    </a>
+
+    <a href="produtos.html" class="bottom-block" title="Adicionar Produtos" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-plus-circle" style="font-size: 1.4rem;"></i>
+    </a>
+    <a href="paginapricipal.html" class="bottom-block" title="Tela Inicial" style="width: 45px; height: 45px; padding: 0; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+      <i class="fas fa-home" style="font-size: 1.4rem;"></i>
+    </a>
+  </footer>
+  <style>
+@media print {
+  body * { visibility: hidden; }
+  #print-comanda, #print-comanda * { visibility: visible; }
+  #print-comanda {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 48mm;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+  }
+}
+#print-comanda {
+  display: none;
+  width: 48mm;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 12px;
+  background: #fff;
+  color: #000;
+  padding: 8px;
+}
+</style>
+
+<div id="print-comanda"></div>
+
+<script>
